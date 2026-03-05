@@ -1,0 +1,135 @@
+.history-overlay {
+  position: fixed;
+  top: 40px; /* Below titlebar */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 900;
+  backdrop-filter: blur(2px);
+}
+
+.history-sidebar {
+  position: fixed;
+  top: 40px; /* Below titlebar */
+  right: -300px;
+  width: 300px;
+  bottom: 0;
+  background: #0F172A; /* Spec: #0F172A */
+  border-left: 1px solid #1E293B;
+  transition: right 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-sidebar.open {
+  right: 0;
+}
+
+.history-header {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid #1E293B;
+}
+
+.history-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #F8FAFC;
+}
+
+.close-history-btn {
+  background: none;
+  border: none;
+  color: #94A3B8;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+}
+.close-history-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #F8FAFC;
+}
+
+.history-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-item {
+  height: 60px;
+  background: #1E293B;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  justify-content: space-between;
+}
+
+.history-item-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  flex: 1;
+}
+
+.history-item-text {
+  font-size: 13px;
+  color: #E2E8F0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-right: 8px;
+}
+
+.history-item-time {
+  font-size: 11px;
+  color: #64748B;
+}
+
+.restore-btn {
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  color: #3B82F6;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.restore-btn:hover {
+  background: #3B82F6;
+  color: white;
+}
+
+.history-footer {
+  padding: 16px;
+  border-top: 1px solid #1E293B;
+  text-align: center;
+}
+
+.clear-history-btn {
+  background: transparent;
+  color: #EF4444;
+  border: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+.clear-history-btn:hover {
+  text-decoration: underline;
+}

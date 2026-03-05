@@ -1,0 +1,166 @@
+.card-container {
+  display: grid;
+  grid-template-columns: 32px 1fr 48px;
+  height: 120px;
+  background: #262626;
+  border: 1px solid #374151;
+  border-radius: 8px;
+  margin: 12px;
+  overflow: hidden;
+  transition: border-color 0.2s;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  position: relative;
+}
+
+.card-container:hover {
+  border-color: #4B5563;
+}
+
+/* Left Toolbar */
+.card-left-toolbar {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #1F2937;
+  border-right: 1px solid #374151;
+}
+
+.add-btn, .delete-btn {
+  background: transparent;
+  border: none;
+  color: #6B7280;
+  width: 100%;
+  height: 40px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.add-btn:hover {
+  color: #22C55E;
+  background: rgba(34, 197, 94, 0.1);
+}
+
+.delete-btn:hover {
+  color: #EF4444;
+  background: rgba(239, 68, 68, 0.1);
+}
+
+/* Content Area */
+.card-content-area {
+  padding: 12px;
+  overflow-y: auto;
+  position: relative;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #E5E7EB;
+}
+
+/* Webkit Scrollbar styling for cards */
+.card-content-area::-webkit-scrollbar {
+  width: 4px;
+}
+.card-content-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+.card-content-area::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 2px;
+}
+.card-container:hover .card-content-area::-webkit-scrollbar-thumb {
+  background: #4B5563;
+}
+
+/* Fade mask at bottom */
+.fade-mask {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  background: linear-gradient(to bottom, transparent, #262626);
+  pointer-events: none;
+}
+
+/* Content Types */
+.card-text-content {
+  font-family: Inter, -apple-system, sans-serif;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.card-code-content {
+  margin: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.card-url-content {
+  color: #60A5FA;
+  text-decoration: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  word-break: break-all;
+}
+.card-url-content:hover {
+  text-decoration: underline;
+}
+
+.card-image-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.image-badge {
+  background: #374151;
+  color: #D1D5DB;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.card-image-content img {
+  max-height: 80px;
+  max-width: 100%;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+/* Right Toolbar */
+.card-right-toolbar {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 6px;
+  gap: 4px;
+  background: #1F2937;
+  border-left: 1px solid #374151;
+  justify-content: center;
+}
+
+.action-btn {
+  background: #374151;
+  border: none;
+  color: #FFF;
+  width: 36px;
+  height: 44px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+
+.action-btn:hover {
+  background: #4B5563;
+}
+
+.action-btn:last-child:hover {
+  background: rgba(59, 130, 246, 0.3); /* slight blue tint */
+}

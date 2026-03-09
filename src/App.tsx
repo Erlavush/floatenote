@@ -5,7 +5,7 @@ import { BottomBar } from './BottomBar';
 import { HistorySidebar } from './HistorySidebar';
 import { ExpandedCard } from './ExpandedCard';
 import { Toast } from './Toast';
-import { getCards, saveCard, deleteCard, getHistory, restoreCard, Card, HistoryCard } from './db';
+import { getCards, saveCard, deleteCard, getHistory, restoreCard, clearHistory, Card, HistoryCard } from './db';
 import { parseClipboardToCard } from './clipboard';
 
 function App() {
@@ -14,24 +14,24 @@ function App() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [toast, setToast] = useState<{message: string, type: 'success' | 'error' | 'info'} | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const debounceTimerMap = useRef<Map<string, number>>(new Map());
+  const dragCardId = useRef<string | null>(null);
 
   const historyRef = useRef<HistoryCard[]>([]);
   historyRef.current = historyCards;
 
-  // Load initial data
   useEffect(() => {
     loadData();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keydown undo — uses ref so it never needs to re-register
+  // Ctrl+Z undo
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         const history = historyRef.current;
         if (history.length > 0) {
-          const lastDeletedId = history[0].id;
-          handleRestore(lastDeletedId);
+          handleRestore(history[0].id);
         }
       }
     };
@@ -46,17 +46,43 @@ function App() {
     setHistoryCards(loadedHistory);
   };
 
-  const handleToggleHistory = () => {
-    setIsHistoryOpen(!isHistoryOpen);
+  // ── Drag-to-reorder ──────────────────────────────────────────────────────
+  const handleDragStart = (id: string) => {
+    dragCardId.current = id;
   };
 
+  const handleDragOver = (e: React.DragEvent, overId: string) => {
+    e.preventDefault();
+    if (!dragCardId.current || dragCardId.current === overId) return;
+    setCards(prev => {
+      const from = prev.findIndex(c => c.id === dragCardId.current);
+      const to = prev.findIndex(c => c.id === overId);
+      if (from === -1 || to === -1) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  };
+
+  const handleDragEnd = async () => {
+    // Persist new sort order
+    setCards(prev => {
+      const updated = prev.map((c, i) => ({ ...c, sortOrder: i }));
+      updated.forEach(c => saveCard(c));
+      return updated;
+    });
+    dragCardId.current = null;
+  };
+
+  // ── CRUD ─────────────────────────────────────────────────────────────────
   const handlePasteNew = async () => {
     const card = await parseClipboardToCard();
     if (card) {
       const maxOrder = cards.reduce((max, c) => Math.max(max, c.sortOrder), 0);
       card.sortOrder = maxOrder + 1;
       await saveCard(card);
-      setCards([...cards, card]);
+      setCards(prev => [...prev, card]);
     } else {
       setToast({ message: 'Nothing on clipboard', type: 'info' });
     }
@@ -68,13 +94,13 @@ function App() {
       id: crypto.randomUUID(),
       content: '',
       contentType: 'text',
+      color: null,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       scrollPosition: 0,
       sortOrder: prevCard.sortOrder + 0.5
     };
     await saveCard(newCard);
-
     const newCards = [...cards];
     newCards.splice(index + 1, 0, newCard);
     setCards(newCards);
@@ -82,7 +108,7 @@ function App() {
 
   const handleDelete = async (card: Card) => {
     await deleteCard(card);
-    setCards(cards.filter(c => c.id !== card.id));
+    setCards(prev => prev.filter(c => c.id !== card.id));
     const h = await getHistory();
     setHistoryCards(h);
   };
@@ -105,9 +131,15 @@ function App() {
         updatedAt: Date.now()
       };
       await saveCard(updatedCard);
-      setCards(cards.map(c => c.id === card.id ? updatedCard : c));
+      setCards(prev => prev.map(c => c.id === card.id ? updatedCard : c));
       setToast({ message: 'Pasted into card', type: 'info' });
     }
+  };
+
+  const handleColorChange = async (card: Card, color: string | null) => {
+    const updated = { ...card, color };
+    await saveCard(updated);
+    setCards(prev => prev.map(c => c.id === card.id ? updated : c));
   };
 
   const cardsRef = useRef<Card[]>([]);
@@ -115,16 +147,10 @@ function App() {
 
   const handleChange = (id: string, newContent: string) => {
     setCards(prev => prev.map(c => c.id === id ? { ...c, content: newContent, updatedAt: Date.now() } : c));
-
-    if (debounceTimerMap.current.has(id)) {
-      clearTimeout(debounceTimerMap.current.get(id));
-    }
+    if (debounceTimerMap.current.has(id)) clearTimeout(debounceTimerMap.current.get(id));
     const timerId = window.setTimeout(async () => {
       const cardToSave = cardsRef.current.find(c => c.id === id);
-      if (cardToSave) {
-        const toSave = { ...cardToSave, content: newContent, updatedAt: Date.now() };
-        await saveCard(toSave);
-      }
+      if (cardToSave) await saveCard({ ...cardToSave, content: newContent, updatedAt: Date.now() });
       debounceTimerMap.current.delete(id);
     }, 500);
     debounceTimerMap.current.set(id, timerId);
@@ -135,36 +161,59 @@ function App() {
     if (restored) {
       const h = await getHistory();
       setHistoryCards(h);
-
       const maxOrder = cards.reduce((max, c) => Math.max(max, c.sortOrder), 0);
       restored.sortOrder = maxOrder + 1;
       await saveCard(restored);
-      setCards([...cards, restored]);
+      setCards(prev => [...prev, restored]);
     }
   };
 
+  const handleClearHistory = async () => {
+    await clearHistory();
+    setHistoryCards([]);
+  };
+
+  // ── Filtered cards for search ────────────────────────────────────────────
+  const filteredCards = searchQuery.trim()
+    ? cards.filter(c =>
+        c.contentType !== 'image' &&
+        c.content.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : cards;
+
   return (
     <>
-      <Titlebar onToggleHistory={handleToggleHistory} />
+      <Titlebar
+        onToggleHistory={() => setIsHistoryOpen(h => !h)}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
 
       <div className="app-content">
         <div style={{ flex: 1, paddingBottom: '20px' }}>
-          {cards.map((card, index) => (
+          {filteredCards.map((card, index) => (
             <CardUI
               key={card.id}
               content={card.content}
               contentType={card.contentType}
               language={card.language}
+              color={card.color}
               onAddBelow={() => handleAddBelow(index)}
               onDelete={() => handleDelete(card)}
               onCopy={() => handleCopy(card)}
               onOverwrite={() => handleOverwrite(card)}
               onDoubleClick={() => setExpandedCardId(card.id)}
+              onColorChange={(color) => handleColorChange(card, color)}
+              onDragStart={() => handleDragStart(card.id)}
+              onDragOver={(e) => handleDragOver(e, card.id)}
+              onDragEnd={handleDragEnd}
             />
           ))}
-          {cards.length === 0 && (
-            <div style={{ textAlign: 'center', color: '#6B7280', marginTop: '40px', fontSize: '13px' }}>
-              No active cards. Copy something and click PASTE NEW +
+          {filteredCards.length === 0 && (
+            <div className="empty-state">
+              {searchQuery
+                ? `No cards match "${searchQuery}"`
+                : 'No active cards. Copy something and click PASTE NEW +'}
             </div>
           )}
         </div>
@@ -176,7 +225,7 @@ function App() {
         onClose={() => setIsHistoryOpen(false)}
         cards={historyCards}
         onRestore={handleRestore}
-        onClearAll={() => {}}
+        onClearAll={handleClearHistory}
       />
 
       {expandedCardId && (() => {

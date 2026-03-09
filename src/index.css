@@ -31,3 +31,12 @@ body {
   display: flex;
   flex-direction: column;
 }
+
+.empty-state {
+  text-align: center;
+  color: #4B5563;
+  margin-top: 48px;
+  font-size: 13px;
+  padding: 0 24px;
+  line-height: 1.6;
+}

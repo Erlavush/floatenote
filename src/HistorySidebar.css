@@ -1,6 +1,6 @@
 .history-overlay {
   position: fixed;
-  top: 40px; /* Below titlebar */
+  top: 48px; /* Below titlebar */
   left: 0;
   right: 0;
   bottom: 0;
@@ -11,7 +11,7 @@
 
 .history-sidebar {
   position: fixed;
-  top: 40px; /* Below titlebar */
+  top: 48px; /* Below titlebar */
   right: -300px;
   width: 300px;
   bottom: 0;
@@ -123,13 +123,40 @@
   text-align: center;
 }
 
+.history-empty {
+  text-align: center;
+  color: #475569;
+  font-size: 13px;
+  margin-top: 20px;
+}
+
+.history-item-color {
+  width: 4px;
+  align-self: stretch;
+  border-radius: 4px 0 0 4px;
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
 .clear-history-btn {
   background: transparent;
   color: #EF4444;
-  border: none;
+  border: 1px solid rgba(239,68,68,0.25);
+  border-radius: 6px;
   font-size: 13px;
+  padding: 6px 14px;
   cursor: pointer;
+  width: 100%;
+  transition: background 0.15s;
 }
 .clear-history-btn:hover {
-  text-decoration: underline;
+  background: rgba(239,68,68,0.1);
+}
+.clear-history-btn.disabled {
+  color: #475569;
+  border-color: #2D3748;
+  cursor: default;
+}
+.clear-history-btn.disabled:hover {
+  background: transparent;
 }

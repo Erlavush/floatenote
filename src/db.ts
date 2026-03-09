@@ -7,6 +7,7 @@ export interface Card {
   content: string;            // Text content OR base64 data URL for images
   contentType: 'text' | 'code' | 'url' | 'image';
   language?: string | null;
+  color?: string | null;      // e.g. '#EF4444', null = default
   createdAt: number;
   updatedAt: number;
   scrollPosition: number;
@@ -18,6 +19,7 @@ export interface HistoryCard {
   content: string;
   contentType: string;
   language?: string | null;
+  color?: string | null;
   createdAt: number;
   deletedAt: number;
   expiresAt: number;
@@ -42,13 +44,15 @@ let dbPromise: Promise<IDBPDatabase<FloatenoteDB>> | null = null;
 
 function getDb(): Promise<IDBPDatabase<FloatenoteDB>> {
   if (!dbPromise) {
-    dbPromise = openDB<FloatenoteDB>('floatenote', 1, {
-      upgrade(db) {
-        const cards = db.createObjectStore('active_cards', { keyPath: 'id' });
-        cards.createIndex('by_sort_order', 'sortOrder');
-
-        const history = db.createObjectStore('history', { keyPath: 'id' });
-        history.createIndex('by_deleted_at', 'deletedAt');
+    dbPromise = openDB<FloatenoteDB>('floatenote', 2, {
+      upgrade(db, oldVersion) {
+        if (oldVersion < 1) {
+          const cards = db.createObjectStore('active_cards', { keyPath: 'id' });
+          cards.createIndex('by_sort_order', 'sortOrder');
+          const history = db.createObjectStore('history', { keyPath: 'id' });
+          history.createIndex('by_deleted_at', 'deletedAt');
+        }
+        // v2: added optional 'color' field — no structural change needed, IDB handles it gracefully
       }
     });
   }
@@ -80,6 +84,7 @@ export async function deleteCard(card: Card): Promise<void> {
     content: card.content,
     contentType: card.contentType,
     language: card.language ?? null,
+    color: card.color ?? null,
     createdAt: card.createdAt,
     deletedAt: now,
     expiresAt
@@ -105,7 +110,6 @@ export async function deleteCard(card: Card): Promise<void> {
 export async function getHistory(): Promise<HistoryCard[]> {
   const db = await getDb();
   const all = await db.getAllFromIndex('history', 'by_deleted_at');
-  // Sorted ascending by index; we want newest first
   return all.reverse().slice(0, 50);
 }
 
@@ -119,6 +123,7 @@ export async function restoreCard(historyId: string): Promise<Card | null> {
     content: h.content,
     contentType: h.contentType as Card['contentType'],
     language: h.language,
+    color: h.color ?? null,
     createdAt: h.createdAt,
     updatedAt: Date.now(),
     scrollPosition: 0,
@@ -131,6 +136,13 @@ export async function restoreCard(historyId: string): Promise<Card | null> {
   await tx.done;
 
   return card;
+}
+
+export async function clearHistory(): Promise<void> {
+  const db = await getDb();
+  const tx = db.transaction('history', 'readwrite');
+  await tx.store.clear();
+  await tx.done;
 }
 
 export async function cleanupHistory(): Promise<void> {

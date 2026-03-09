@@ -1,34 +1,33 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  background-color: transparent;
+  background-color: #141414;
   color: #E5E7EB;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-  overflow: hidden;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  min-height: 100vh;
 }
 
 #root {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  width: 100vw;
+  min-height: 100vh;
+  max-width: 480px;
+  margin: 0 auto;
   background-color: #1A1A1A;
-  border-radius: 12px;
-  border: 1px solid #333;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  border-left: 1px solid #2D2D2D;
+  border-right: 1px solid #2D2D2D;
   position: relative;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-body.window-pinned #root {
-  box-shadow: 0 0 0 2px #3B82F6, 0 8px 24px rgba(0,0,0,0.4);
 }
 
 .app-content {
-  margin-top: 40px; /* Titlebar height */
+  margin-top: 48px; /* Titlebar height */
   flex: 1;
   overflow-y: auto;
-  position: relative;
   display: flex;
   flex-direction: column;
 }

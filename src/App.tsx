@@ -1,5 +1,4 @@
-import { useState, useEffect } from 'react';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { useState, useEffect, useRef } from 'react';
 import { Titlebar } from './Titlebar';
 import { Card as CardUI } from './Card';
 import { BottomBar } from './BottomBar';
@@ -8,11 +7,6 @@ import { ExpandedCard } from './ExpandedCard';
 import { Toast } from './Toast';
 import { getCards, saveCard, deleteCard, getHistory, restoreCard, Card, HistoryCard } from './db';
 import { parseClipboardToCard } from './clipboard';
-import { writeText } from '@tauri-apps/plugin-clipboard-manager';
-
-import { useRef } from 'react';
-
-const appWindow = getCurrentWindow();
 
 function App() {
   const [cards, setCards] = useState<Card[]>([]);
@@ -21,25 +15,13 @@ function App() {
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [toast, setToast] = useState<{message: string, type: 'success' | 'error' | 'info'} | null>(null);
   const debounceTimerMap = useRef<Map<string, number>>(new Map());
-  const isQuittingRef = useRef(false);
 
   const historyRef = useRef<HistoryCard[]>([]);
   historyRef.current = historyCards;
 
-  // One-time setup: intercept OS close + load initial data
+  // Load initial data
   useEffect(() => {
-    const unlistenPromise = appWindow.onCloseRequested((event) => {
-      if (!isQuittingRef.current) {
-        event.preventDefault();
-        appWindow.hide();
-      }
-    });
-
     loadData();
-
-    return () => {
-      unlistenPromise.then(unlisten => unlisten());
-    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keydown undo — uses ref so it never needs to re-register
@@ -57,7 +39,6 @@ function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-
   const loadData = async () => {
     const loadedCards = await getCards();
     setCards(loadedCards);
@@ -69,19 +50,15 @@ function App() {
     setIsHistoryOpen(!isHistoryOpen);
   };
 
-  const handleQuit = async () => {
-    isQuittingRef.current = true;
-    await appWindow.close();
-  };
-
   const handlePasteNew = async () => {
     const card = await parseClipboardToCard();
     if (card) {
-      // Find max sortOrder
       const maxOrder = cards.reduce((max, c) => Math.max(max, c.sortOrder), 0);
       card.sortOrder = maxOrder + 1;
       await saveCard(card);
       setCards([...cards, card]);
+    } else {
+      setToast({ message: 'Nothing on clipboard', type: 'info' });
     }
   };
 
@@ -94,10 +71,10 @@ function App() {
       createdAt: Date.now(),
       updatedAt: Date.now(),
       scrollPosition: 0,
-      sortOrder: prevCard.sortOrder + 0.5 // crude ordering, should probably normalize later
+      sortOrder: prevCard.sortOrder + 0.5
     };
     await saveCard(newCard);
-    
+
     const newCards = [...cards];
     newCards.splice(index + 1, 0, newCard);
     setCards(newCards);
@@ -112,7 +89,7 @@ function App() {
 
   const handleCopy = async (card: Card) => {
     if (card.contentType !== 'image') {
-      await writeText(card.content);
+      await navigator.clipboard.writeText(card.content);
       setToast({ message: 'Copied!', type: 'success' });
     }
   };
@@ -137,10 +114,8 @@ function App() {
   cardsRef.current = cards;
 
   const handleChange = (id: string, newContent: string) => {
-    // Optimistic UI update
     setCards(prev => prev.map(c => c.id === id ? { ...c, content: newContent, updatedAt: Date.now() } : c));
-    
-    // Debounce Save (500ms) — uses cardsRef to avoid stale closure
+
     if (debounceTimerMap.current.has(id)) {
       clearTimeout(debounceTimerMap.current.get(id));
     }
@@ -155,13 +130,12 @@ function App() {
     debounceTimerMap.current.set(id, timerId);
   };
 
-
   const handleRestore = async (id: string) => {
     const restored = await restoreCard(id);
     if (restored) {
       const h = await getHistory();
       setHistoryCards(h);
-      
+
       const maxOrder = cards.reduce((max, c) => Math.max(max, c.sortOrder), 0);
       restored.sortOrder = maxOrder + 1;
       await saveCard(restored);
@@ -171,8 +145,8 @@ function App() {
 
   return (
     <>
-      <Titlebar onToggleHistory={handleToggleHistory} onQuit={handleQuit} />
-      
+      <Titlebar onToggleHistory={handleToggleHistory} />
+
       <div className="app-content">
         <div style={{ flex: 1, paddingBottom: '20px' }}>
           {cards.map((card, index) => (
@@ -190,7 +164,7 @@ function App() {
           ))}
           {cards.length === 0 && (
             <div style={{ textAlign: 'center', color: '#6B7280', marginTop: '40px', fontSize: '13px' }}>
-              No active cards. Copy something and paste it here!
+              No active cards. Copy something and click PASTE NEW +
             </div>
           )}
         </div>

@@ -2,7 +2,6 @@
 import hljs from 'highlight.js';
 import 'highlight.js/styles/github-dark.css';
 import './Card.css';
-import { convertFileSrc } from '@tauri-apps/api/core';
 
 interface CardProps {
   content: string;
@@ -25,15 +24,15 @@ export function Card({
   onOverwrite,
   onDoubleClick
 }: CardProps) {
-  
+
   const renderContent = () => {
     switch (contentType) {
       case 'image':
-        const imgUrl = convertFileSrc(content); // converts safe path to asset://
+        // content is a base64 data URL
         return (
           <div className="card-image-content">
             <span className="image-badge">[Image]</span>
-            <img src={imgUrl} alt="Card asset" />
+            <img src={content} alt="Card asset" />
           </div>
         );
       case 'url':
@@ -46,7 +45,7 @@ export function Card({
       case 'code':
         return (
           <pre className="card-code-content">
-            <code 
+            <code
               className={`language-${language || 'plaintext'}`}
               dangerouslySetInnerHTML={{
                 __html: language && hljs.getLanguage(language)
@@ -63,7 +62,7 @@ export function Card({
 
   return (
     <div className="card-container" onDoubleClick={onDoubleClick}>
-      
+
       {/* Left Toolbar */}
       <div className="card-left-toolbar">
         <button className="add-btn" onClick={onAddBelow} title="Add below">

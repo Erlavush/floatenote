@@ -24,10 +24,10 @@ export function ExpandedCard({ content, contentType, language, onClose, onCopy, 
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose]);
-  
+
   useEffect(() => {
     if (!editorRef.current || contentType !== 'code') return;
-    
+
     const activeState = EditorState.create({
       doc: content,
       extensions: [
@@ -56,14 +56,14 @@ export function ExpandedCard({ content, contentType, language, onClose, onCopy, 
         })
       ]
     });
-    
+
     const view = new EditorView({
       state: activeState,
       parent: editorRef.current
     });
-    
+
     return () => view.destroy();
-  }, [contentType, language]); // Only recreate if type changes, let standard react handle it or just rely on the editor
+  }, [contentType, language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleTextEdit = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     if (onChange) onChange(e.target.value);
@@ -72,7 +72,7 @@ export function ExpandedCard({ content, contentType, language, onClose, onCopy, 
   return (
     <div className="expanded-card-overlay" onClick={onClose}>
       <div className="expanded-card-container" onClick={e => e.stopPropagation()}>
-        
+
         {/* Left Toolbar */}
         <div className="card-left-toolbar">
           <button className="add-btn" onClick={onClose} title="Back">
@@ -85,16 +85,17 @@ export function ExpandedCard({ content, contentType, language, onClose, onCopy, 
           {contentType === 'code' ? (
             <div ref={editorRef} className="codemirror-wrapper" />
           ) : contentType === 'image' ? (
-            <img src={'asset://localhost/' + content} alt="Asset" className="expanded-image" />
+            // content is a data URL
+            <img src={content} alt="Asset" className="expanded-image" />
           ) : contentType === 'url' ? (
-             <div className="expanded-text">
-               <a href={content} target="_blank" rel="noreferrer" style={{color: '#60A5FA'}}>{content}</a>
-             </div>
+            <div className="expanded-text">
+              <a href={content} target="_blank" rel="noreferrer" style={{color: '#60A5FA'}}>{content}</a>
+            </div>
           ) : (
-            <textarea 
-               className="expanded-text expanded-textarea" 
-               defaultValue={content} 
-               onChange={handleTextEdit} 
+            <textarea
+               className="expanded-text expanded-textarea"
+               defaultValue={content}
+               onChange={handleTextEdit}
                autoFocus
             />
           )}

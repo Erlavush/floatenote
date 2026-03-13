@@ -25,12 +25,17 @@ function App() {
     loadData();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Ctrl+Z undo
+  // Ctrl+Z undo — skip when user is typing in an input/textarea/CodeMirror
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+        const isEditable = tag === 'textarea' || tag === 'input'
+          || (e.target as HTMLElement)?.closest?.('.cm-editor');
+        if (isEditable) return; // let browser/CodeMirror handle undo
         const history = historyRef.current;
         if (history.length > 0) {
+          e.preventDefault();
           handleRestore(history[0].id);
         }
       }
@@ -66,12 +71,10 @@ function App() {
   };
 
   const handleDragEnd = async () => {
-    // Persist new sort order
-    setCards(prev => {
-      const updated = prev.map((c, i) => ({ ...c, sortOrder: i }));
-      updated.forEach(c => saveCard(c));
-      return updated;
-    });
+    // Persist new sort order (outside setState to avoid side effect in updater)
+    const reordered = cards.map((c, i) => ({ ...c, sortOrder: i }));
+    setCards(reordered);
+    reordered.forEach(c => saveCard(c));
     dragCardId.current = null;
   };
 
@@ -106,15 +109,38 @@ function App() {
     setCards(newCards);
   };
 
+  const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
+
   const handleDelete = async (card: Card) => {
+    setDeletingIds(prev => new Set(prev).add(card.id));
     await deleteCard(card);
-    setCards(prev => prev.filter(c => c.id !== card.id));
-    const h = await getHistory();
-    setHistoryCards(h);
+    // Wait for the CSS exit animation (200ms) before unmounting
+    setTimeout(async () => {
+      setCards(prev => prev.filter(c => c.id !== card.id));
+      setDeletingIds(prev => {
+        const next = new Set(prev);
+        next.delete(card.id);
+        return next;
+      });
+      const h = await getHistory();
+      setHistoryCards(h);
+    }, 200);
   };
 
   const handleCopy = async (card: Card) => {
-    if (card.contentType !== 'image') {
+    if (card.contentType === 'image') {
+      try {
+        const res = await fetch(card.content);
+        const blob = await res.blob();
+        await navigator.clipboard.write([
+          new ClipboardItem({ [blob.type]: blob })
+        ]);
+        setToast({ message: 'Image copied!', type: 'success' });
+      } catch (e) {
+        console.error('Failed to copy image', e);
+        setToast({ message: 'Failed to copy image', type: 'error' });
+      }
+    } else {
       await navigator.clipboard.writeText(card.content);
       setToast({ message: 'Copied!', type: 'success' });
     }
@@ -156,6 +182,14 @@ function App() {
     debounceTimerMap.current.set(id, timerId);
   };
 
+  const handleScrollSave = async (id: string, scrollPosition: number) => {
+    setCards(prev => prev.map(c => c.id === id ? { ...c, scrollPosition } : c));
+    const cardToSave = cardsRef.current.find(c => c.id === id);
+    if (cardToSave && cardToSave.scrollPosition !== scrollPosition) {
+      await saveCard({ ...cardToSave, scrollPosition });
+    }
+  };
+
   const handleRestore = async (id: string) => {
     const restored = await restoreCard(id);
     if (restored) {
@@ -176,7 +210,6 @@ function App() {
   // ── Filtered cards for search ────────────────────────────────────────────
   const filteredCards = searchQuery.trim()
     ? cards.filter(c =>
-        c.contentType !== 'image' &&
         c.content.toLowerCase().includes(searchQuery.toLowerCase())
       )
     : cards;
@@ -207,6 +240,8 @@ function App() {
               onDragStart={() => handleDragStart(card.id)}
               onDragOver={(e) => handleDragOver(e, card.id)}
               onDragEnd={handleDragEnd}
+              searchQuery={searchQuery}
+              isDeleting={deletingIds.has(card.id)}
             />
           ))}
           {filteredCards.length === 0 && (
@@ -236,10 +271,12 @@ function App() {
             content={expandedCard.content}
             contentType={expandedCard.contentType}
             language={expandedCard.language}
+            scrollPosition={expandedCard.scrollPosition}
             onClose={() => setExpandedCardId(null)}
             onCopy={() => handleCopy(expandedCard)}
             onOverwrite={() => handleOverwrite(expandedCard)}
             onChange={(newContent) => handleChange(expandedCard.id, newContent)}
+            onScrollSave={(pos) => handleScrollSave(expandedCard.id, pos)}
           />
         );
       })()}

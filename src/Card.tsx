@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import hljs from 'highlight.js';
 import 'highlight.js/styles/github-dark.css';
 import './Card.css';
@@ -25,6 +25,8 @@ interface CardProps {
   onDragStart: () => void;
   onDragOver: (e: React.DragEvent) => void;
   onDragEnd: () => void;
+  searchQuery?: string;
+  isDeleting?: boolean;
 }
 
 export function Card({
@@ -41,8 +43,42 @@ export function Card({
   onDragStart,
   onDragOver,
   onDragEnd,
+  searchQuery,
+  isDeleting,
 }: CardProps) {
   const [showColorPicker, setShowColorPicker] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const colorPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (colorPickerRef.current && !colorPickerRef.current.contains(e.target as Node)) {
+        setShowColorPicker(false);
+      }
+    };
+    if (showColorPicker) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showColorPicker]);
+
+  const highlightText = (text: string, highlight?: string) => {
+    if (!highlight || !highlight.trim()) {
+      return <span>{text}</span>;
+    }
+    const regex = new RegExp(`(${highlight})`, 'gi');
+    const parts = text.split(regex);
+    return (
+      <span>
+        {parts.map((part, i) => 
+          regex.test(part) ? <mark key={i} className="search-highlight">{part}</mark> : <span key={i}>{part}</span>
+        )}
+      </span>
+    );
+  };
 
   const renderContent = () => {
     switch (contentType) {
@@ -74,19 +110,24 @@ export function Card({
           </pre>
         );
       default:
-        return <div className="card-text-content">{content}</div>;
+        return <div className="card-text-content">{highlightText(content, searchQuery)}</div>;
     }
   };
 
   return (
     <div
-      className="card-container card-enter"
+      className={`card-container ${isDeleting ? 'card-exit' : 'card-enter'} ${isDragging ? 'dragging' : ''} ${isDragOver ? 'drag-over' : ''}`}
       onDoubleClick={onDoubleClick}
       draggable
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDragEnd={onDragEnd}
-      style={color ? { borderColor: color + '55', boxShadow: `0 0 0 1px ${color}33, 0 4px 6px -1px rgba(0,0,0,0.15)` } : {}}
+      onDragStart={() => { setIsDragging(true); onDragStart(); }}
+      onDragOver={(e) => { setIsDragOver(true); onDragOver(e); }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDragEnd={() => { setIsDragging(false); setIsDragOver(false); onDragEnd(); }}
+      onDrop={() => setIsDragOver(false)}
+      style={{
+        zIndex: showColorPicker ? 10 : undefined,
+        ...(color ? { borderColor: color + '55', boxShadow: `0 0 0 1px ${color}33, 0 4px 6px -1px rgba(0,0,0,0.15)` } : {})
+      }}
     >
       {/* Color accent bar */}
       {color && <div className="card-color-bar" style={{ background: color }} />}
@@ -117,7 +158,7 @@ export function Card({
         </button>
 
         {/* Color label button */}
-        <div className="color-picker-wrapper">
+        <div className="color-picker-wrapper" ref={colorPickerRef}>
           <button
             className="action-btn color-btn"
             title="Label color"

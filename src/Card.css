@@ -13,6 +13,27 @@
   animation: cardEnter 0.2s ease-out both;
 }
 
+@keyframes cardExit {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    margin-bottom: 12px;
+    height: 120px;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-20px) scale(0.95);
+    margin-bottom: 0px;
+    height: 0px;
+    border-width: 0;
+  }
+}
+
+.card-exit {
+  animation: cardExit 0.2s cubic-bezier(0.4, 0, 0.2, 1) both;
+  pointer-events: none;
+}
+
 .card-container {
   display: grid;
   grid-template-columns: 32px 1fr 48px;

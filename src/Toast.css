@@ -22,6 +22,10 @@
   border: 1px solid #EF4444;
 }
 
+.toast-info {
+  border: 1px solid #60A5FA;
+}
+
 @keyframes toast-slide-up {
   from {
     opacity: 0;

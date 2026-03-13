@@ -2,6 +2,11 @@ import { useEffect, useRef } from 'react';
 import { EditorState } from '@codemirror/state';
 import { EditorView, lineNumbers } from '@codemirror/view';
 import { javascript } from '@codemirror/lang-javascript';
+import { python } from '@codemirror/lang-python';
+import { rust } from '@codemirror/lang-rust';
+import { cpp } from '@codemirror/lang-cpp';
+import { html } from '@codemirror/lang-html';
+import { sql } from '@codemirror/lang-sql';
 import './ExpandedCard.css';
 
 interface ExpandedCardProps {
@@ -12,27 +17,43 @@ interface ExpandedCardProps {
   onCopy: () => void;
   onOverwrite: () => void;
   onChange?: (newContent: string) => void;
+  scrollPosition?: number;
+  onScrollSave?: (position: number) => void;
 }
 
-export function ExpandedCard({ content, contentType, language, onClose, onCopy, onOverwrite, onChange }: ExpandedCardProps) {
+export function ExpandedCard({ content, contentType, language, onClose, onCopy, onOverwrite, onChange, scrollPosition = 0, onScrollSave }: ExpandedCardProps) {
   const editorRef = useRef<HTMLDivElement>(null);
+  const scrollTrackerRef = useRef<number>(scrollPosition);
+  const textAreaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener('keydown', handleEsc);
+      if (onScrollSave) onScrollSave(scrollTrackerRef.current);
+    };
+  }, [onClose, onScrollSave]);
 
   useEffect(() => {
     if (!editorRef.current || contentType !== 'code') return;
+
+    let langExtension = javascript();
+    if (language) {
+      if (language === 'python') langExtension = python();
+      else if (language === 'rust') langExtension = rust();
+      else if (language === 'cpp') langExtension = cpp();
+      else if (language === 'html') langExtension = html();
+      else if (language === 'sql') langExtension = sql();
+    }
 
     const activeState = EditorState.create({
       doc: content,
       extensions: [
         lineNumbers(),
-        javascript(),
+        langExtension,
         EditorView.updateListener.of((update) => {
           if (update.docChanged && onChange) {
             onChange(update.state.doc.toString());
@@ -62,8 +83,32 @@ export function ExpandedCard({ content, contentType, language, onClose, onCopy, 
       parent: editorRef.current
     });
 
-    return () => view.destroy();
+    // Restore scroll position for CodeMirror
+    requestAnimationFrame(() => {
+      if (scrollPosition > 0 && view.scrollDOM) {
+        view.scrollDOM.scrollTop = scrollPosition;
+      }
+    });
+
+    // Track scroll
+    const handleScroll = (e: Event) => {
+      scrollTrackerRef.current = (e.target as HTMLElement).scrollTop;
+    };
+    if (view.scrollDOM) {
+      view.scrollDOM.addEventListener('scroll', handleScroll);
+    }
+    
+    return () => {
+      if (view.scrollDOM) view.scrollDOM.removeEventListener('scroll', handleScroll);
+      view.destroy();
+    };
   }, [contentType, language]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (contentType === 'text' && textAreaRef.current) {
+      textAreaRef.current.scrollTop = scrollPosition;
+    }
+  }, [contentType, scrollPosition]);
 
   const handleTextEdit = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     if (onChange) onChange(e.target.value);
@@ -88,14 +133,29 @@ export function ExpandedCard({ content, contentType, language, onClose, onCopy, 
             // content is a data URL
             <img src={content} alt="Asset" className="expanded-image" />
           ) : contentType === 'url' ? (
-            <div className="expanded-text">
-              <a href={content} target="_blank" rel="noreferrer" style={{color: '#60A5FA'}}>{content}</a>
+            <div className="expanded-text" style={{display: 'flex', flexDirection: 'column', gap: '10px'}}>
+              <a href={content} target="_blank" rel="noreferrer" className="open-url-btn" style={{
+                display: 'inline-flex', alignItems: 'center', gap: '8px', 
+                background: '#3B82F6', color: '#fff', padding: '12px 20px', 
+                borderRadius: '6px', textDecoration: 'none', fontWeight: 600, width: 'fit-content'
+              }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                Open in Browser
+              </a>
+              <iframe 
+                src={content} 
+                style={{flex: 1, border: '1px solid #374151', borderRadius: '4px', background: '#fff'}}
+                sandbox="allow-scripts allow-same-origin"
+                title="URL Preview"
+              />
             </div>
           ) : (
             <textarea
+               ref={textAreaRef}
                className="expanded-text expanded-textarea"
                defaultValue={content}
                onChange={handleTextEdit}
+               onScroll={(e) => scrollTrackerRef.current = e.currentTarget.scrollTop}
                autoFocus
             />
           )}

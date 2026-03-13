@@ -1,6 +1,6 @@
 .expanded-card-overlay {
   position: fixed;
-  top: 40px; /* Below titlebar */
+  top: 48px; /* Below titlebar */
   left: 0;
   right: 0;
   bottom: 60px; /* Above bottom bar */
@@ -45,6 +45,16 @@
   color: #F3F4F6;
   white-space: pre-wrap;
   word-wrap: break-word;
+}
+
+.expanded-textarea {
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
 }
 
 .expanded-image {
